@@ -1,28 +1,19 @@
-/** Spoken once, the moment the page is parsed. Not a video. */
+/** Spoken once, the moment the page is parsed. Keys only. */
 export const WELCOME = [
   "Welcome to Audiograph.",
-  "Press Escape to stop this voice. Press H any time, even while you are typing a number, to hear this guide again.",
-  "You do not need a mouse, and you do not need to see the page.",
-  "This voice is the tutorial. It starts by itself as soon as the page opens.",
-  "If you also use a screen reader, press Escape and use only your screen reader. The same words are written on the page.",
-  "There are two areas. First, the controls. Second, the sound of the line. A picture of the grid is also on the page, and you can ignore that picture.",
-  "H is the Tutorial wizard. It speaks this guide.",
-  "Space plays or pauses the line. If you are already on a button, Space presses that button. The middle button is Play pause.",
-  "R is Reset grid. It makes a flat line, slope 0, constant 0.",
-  "X moves to the slope box. Y moves to the constant box. Number keys 1 through 6 load practice lines.",
-  "The equation list starts on a straight line, y equals m x plus c.",
-  "You can also choose a horizontal line, a line through the center, or a sine wave. Sine uses radians, the same way a calculator does. For a sine wave, slope is how tall the wave is.",
-  "Slope is how steep a straight line is. Positive goes up as the sound moves to the right. Negative goes down. Zero is flat.",
-  "The highest number is 10 and the lowest is minus 10. Slope starts at 2. Constant starts at 3. Constant is the height where the line crosses the vertical axis.",
-  "Play or pause reads the line from left to right. Higher on the grid is a higher note. The left side is the left ear. The right side is the right ear.",
-  "A short tick marks each grid line. A brighter tick is the vertical axis, where x is 0. That moment is the y-intercept.",
-  "A low tick means the line crossed the horizontal axis, where y is 0. That moment is the x-intercept.",
-  "If the line leaves the grid, the note stays at the highest or lowest pitch. It does not get louder.",
-  "The status line says audio scan playing, or audio scan paused.",
-  "You are starting on slope 2, constant 3. The line rises and crosses the vertical axis at 3.",
-  "At the far left, that line is below the grid, so the first note stays at the lowest pitch until the line comes back on. That is expected. It does not mean the sound is broken.",
-  "Press Space to hear that line.",
+  "Press Escape to stop this voice. Press H to hear these keys again.",
+  "H speaks this guide.",
+  "Space plays or pauses the line.",
+  "R resets the grid to slope 0 and constant 0.",
+  "X moves to the m box. Y moves to the c box.",
+  "Keys 1 through 6 load practice lines.",
 ].join(" ");
+
+export const CHOOSE_PROMPT = "Press F for linear. Press J for quadratic.";
+export const AGAIN_PROMPT = "Do you want to test the quadratic graph, or continue with linear? Press J for quadratic. Press F for linear.";
+export const M_LINEAR = "Type the m value, from minus 10 to 10. Then press Enter.";
+export const M_QUADRATIC = "Type the a value, from minus 10 to 10. Then press Enter.";
+export const C_VALUE = "Type the c value, from minus 10 to 10. Then press Enter.";
 
 export interface Preset {
   key: number;
@@ -41,27 +32,62 @@ export const PRESETS: Preset[] = [
 ];
 
 let speechLock = false;
+let generation = 0;
+let waiters: Array<() => void> = [];
 
 export function resetSpeechGuard(): void {
   speechLock = false;
+  generation += 1;
+  waiters = [];
 }
 
-export function speakText(text: string, force = false): boolean {
-  if (!force && speechLock) return false;
+/** Runs once, when the speech that is already in progress finishes. */
+export function afterSpeech(callback: () => void): void {
+  waiters.push(callback);
+}
+
+function drain(gen: number): void {
+  if (gen !== generation) return;
+  const pending = waiters.splice(0);
+  for (const callback of pending) callback();
+}
+
+export function speakText(text: string, force = false, onDone?: () => void): boolean {
+  if (!force && speechLock) {
+    if (onDone) afterSpeech(onDone);
+    return false;
+  }
   speechLock = true;
+  const gen = ++generation;
   const synth = window.speechSynthesis;
-  if (!synth || typeof SpeechSynthesisUtterance === "undefined") return false;
+  const finish = () => {
+    if (gen !== generation) return;
+    drain(gen);
+    onDone?.();
+  };
+  if (!synth || typeof SpeechSynthesisUtterance === "undefined") {
+    finish();
+    return false;
+  }
   try {
     synth.cancel();
     const parts = text.split(/(?<=\.)\s+/).filter((part) => part.trim().length > 0);
-    for (const part of parts) {
+    if (parts.length === 0) {
+      finish();
+      return false;
+    }
+    parts.forEach((part, index) => {
       const utter = new SpeechSynthesisUtterance(part);
       utter.lang = "en-US";
       utter.rate = 0.92;
+      if (index === parts.length - 1) {
+        utter.onend = finish;
+        utter.onerror = finish;
+      }
       synth.speak(utter);
-    }
+    });
     const keepAlive = window.setInterval(() => {
-      if (!synth.speaking) {
+      if (gen !== generation || !synth.speaking) {
         window.clearInterval(keepAlive);
         return;
       }
@@ -73,15 +99,18 @@ export function speakText(text: string, force = false): boolean {
     }, 400);
     return true;
   } catch {
+    finish();
     return false;
   }
 }
 
-export function speakTutorial(force = false): boolean {
-  return speakText(WELCOME, force);
+export function speakTutorial(force = false, onDone?: () => void): boolean {
+  return speakText(WELCOME, force, onDone);
 }
 
 export function stopVoice(): void {
+  generation += 1;
+  waiters = [];
   try {
     window.speechSynthesis?.cancel();
   } catch {

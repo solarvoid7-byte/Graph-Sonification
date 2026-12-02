@@ -24,11 +24,11 @@ describe("pitch safety", () => {
     expect(SAFE_MASTER_GAIN).toBeLessThanOrEqual(0.08);
   });
 
-  it("maps a straight line and a sine wave without NaN", () => {
+  it("maps a straight line and a quadratic without NaN", () => {
     expect(yValue("linear", 2, 3, -1.5)).toBe(0);
-    expect(yValue("sine", 1, 0, 0)).toBe(0);
-    expect(yValue("sine", 2, 3, Math.PI / 2)).toBeCloseTo(5);
-    expect(Number.isFinite(yValue("sine", Number.NaN, Number.NaN, Number.NaN))).toBe(true);
+    expect(yValue("quadratic", 1, 0, 0)).toBe(0);
+    expect(yValue("quadratic", 2, 3, 2)).toBe(11);
+    expect(Number.isFinite(yValue("quadratic", Number.NaN, Number.NaN, Number.NaN))).toBe(true);
     expect(yValue("horizontal", 9, 4, -6)).toBe(4);
   });
 });

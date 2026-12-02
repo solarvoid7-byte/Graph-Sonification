@@ -1,4 +1,4 @@
-export type EquationKind = "linear" | "horizontal" | "slope" | "sine";
+export type EquationKind = "linear" | "horizontal" | "slope" | "quadratic";
 
 /**
  * Digital ceiling for every tone.
@@ -43,7 +43,7 @@ export function yValue(kind: EquationKind, slope: number, constant: number, x: n
   const safeX = Number.isFinite(x) ? x : 0;
   if (kind === "horizontal") return safeConstant;
   if (kind === "slope") return safeSlope * safeX;
-  if (kind === "sine") return safeSlope * Math.sin(safeX) + safeConstant;
+  if (kind === "quadratic") return safeSlope * safeX * safeX + safeConstant;
   return safeSlope * safeX + safeConstant;
 }
 
