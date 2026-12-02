@@ -25,10 +25,13 @@ describe("Audiograph spoken tutorial", () => {
     expect(screen.getByLabelText(/Slope m/i)).toHaveValue(2);
     expect(screen.getByLabelText(/Constant c/i)).toHaveValue(3);
     await waitFor(() => expect(spoken()).toMatch(/Welcome to Audiograph/));
-    expect(spoken()).toMatch(/Tutorial wizard/);
-    expect(spoken()).toMatch(/Play or pause/);
-    expect(spoken()).toMatch(/Reset grid/);
-    expect(spoken()).not.toMatch(/click|hover|look at the/i);
+    expect(spoken()).toMatch(/H speaks this guide/);
+    expect(spoken()).toMatch(/Space plays or pauses/);
+    expect(spoken()).toMatch(/R resets/);
+    expect(spoken()).toMatch(/Press F for linear/);
+    expect(spoken()).toMatch(/Press J for quadratic/);
+    expect(spoken()).not.toMatch(/click|hover|look at the|sine/i);
+    expect(screen.queryByRole("option", { name: /sin/i })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Spoken tutorial" })).toBeInTheDocument();
     expect(screen.getByText(/Welcome to Audiograph/)).toBeInTheDocument();
   });
@@ -80,5 +83,29 @@ describe("Audiograph spoken tutorial", () => {
     await user.click(screen.getByRole("button", { name: /Tutorial/i }));
     expect(spoken().length).toBeGreaterThan(before);
     expect(spoken()).toMatch(/Welcome to Audiograph/);
+  });
+
+  it("asks for m and c, then plays the graph five times", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await waitFor(() => expect(spoken()).toMatch(/Press F for linear/));
+    await user.keyboard("f");
+    expect(screen.getByLabelText(/Slope m/i)).toHaveFocus();
+    expect(spoken()).toMatch(/Type the m value/);
+    await user.keyboard("{Enter}");
+    expect(screen.getByLabelText(/Constant c/i)).toHaveFocus();
+    expect(spoken()).toMatch(/Type the c value/);
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Playing 1 of 5."));
+  });
+
+  it("asks for a and c on a quadratic", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await waitFor(() => expect(spoken()).toMatch(/Press J for quadratic/));
+    await user.keyboard("j");
+    expect(screen.getByLabelText(/a value/i)).toHaveFocus();
+    expect(spoken()).toMatch(/Type the a value/);
+    expect(screen.getByRole("combobox", { name: "Equation" })).toHaveValue("quadratic");
   });
 });

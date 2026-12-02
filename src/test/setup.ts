@@ -82,9 +82,13 @@ const mockSynth = {
   cancel() {
     this.speaking = false;
   },
-  speak(utterance: { text: string }) {
+  speak(utterance: { text: string; onend?: (() => void) | null }) {
     this.speaking = true;
     this.utterances.push(utterance.text);
+    queueMicrotask(() => {
+      this.speaking = false;
+      utterance.onend?.();
+    });
   },
   resume() {},
   pause() {},
